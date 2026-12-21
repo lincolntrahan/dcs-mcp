@@ -7,6 +7,8 @@
 2. produce kneeboard cards,
 3. load waypoints and settings into the player's jet (via the native DTC where the jet supports it).
 
+**Primary use case (updated 2026-12-20):** **joining public multiplayer servers as a client, often into missions already in progress.** This rules out anything that only works on the server or in single-player (see §8), so we need **cockpit keypress entry for every jet** that has a nav system (see §9). Sections 1–7 are the original single-player-oriented survey; where they conflict with §8–§9, §8–§9 win.
+
 ---
 
 ## 1. TL;DR
@@ -159,12 +161,64 @@ Shipped for: **FA-18C, F-16C, AH-64D, F-14 (BU), CH-47F, MiG-29**, plus China As
 4. Export sample `.dtc` files for the F-16C and FA-18C from the game, then write the DTC builder.
 5. Write the kneeboard renderer (HTML templates → PNG).
 
+## 8. Public multiplayer servers: what a client can and can't get
+
+As a **client** on someone else's server, our code runs only in our own DCS process. The server controls the rest.
+
+| Source | Available to an MP client? | Notes |
+|---|---|---|
+| GUI hooks (`Scripts\Hooks\*.lua`): `DCS/Sim.*`, `net.*` | **Yes** | Runs locally; no integrity check (IC) on `Saved Games`. |
+| `DCS.getCurrentMission()` (full mission table) | **Probably; verify** | `getMissionFilename()` is documented to return nil on clients, but the mission table itself should still be there, since the client downloads the mission. **Must test on a live server.** Fallback: the mission temp folder (`lfs.tempdir()` / `tempMissionPath`). |
+| `a_do_script` / mission scripting env (SSE: `coalition.*`, `world.*`, live unit lists) | **No** | Server-side only. |
+| Export own-ship (`LoGetSelfData`, `LoGetRoute`, `LoGetPayloadInfo`, …) | **Usually** | Gated by the server's `allow_ownship_export`. Usually on, except on servers that hide own position. Check with `LoIsOwnshipExportAllowed()`. |
+| Export world objects (`LoGetWorldObjects`) | **Usually not** | `allow_object_export` defaults to false, because it would allow cheating. |
+| Export sensors (`LoGetTWSInfo`, locked target, …) | **Often not** | `allow_sensor_export`. |
+| Chat (`net.get_chat_history`, `onChatMessage`) | **Yes** | Many servers post ATIS, tasking or intel into chat via bots. |
+| `onGameEvent` (takeoff, landing, kill, …) | **Partly** | Network events relayed to clients. |
+| **Cockpit clickable actions** (`GetDevice(n):performClickableAction`) | **Yes** | Acts on our own cockpit only. Not gated by the export flags. This is how DCS-DTC, DCS The Way and DCS-BIOS work on public servers. |
+| **Native DTC import** | **Yes, before spawn** | The MP slot-selection screen (`MultiplayerSelectAirdromeDialog.lua` → `DCS.toggleDTC`) and the briefing screen (`BriefingDialog.lua`) both have **Open DTC → Import**, which reads `Saved Games\DCS\DTC\*.dtc`. After spawning, use keypresses. |
+| Kneeboard images | **Yes** | `Saved Games\DCS\Kneeboard\<type>\` is local. Mission-embedded pages come from the server. |
+| Server-side intel (DCSServerBot, Olympus, persistent-campaign web maps, Tacview from the server) | **Server-specific** | Optional per-server adapters later. |
+
+**Joining mid-mission:** current game time = `mission.start_time` + `DCS.getModelTime()`. Weather in the mission table is the *initial* state. Dynamic weather can't be read as a client beyond the own-ship wind (`LoGetVectorWindVelocity`) if own-ship export is allowed. Ground units shown in the mission table may already be dead.
+
+**Fair play (design rule):** the mission table sent to clients contains **every unit on both sides**, including hidden enemy SAMs. Feeding that to the briefer would be cheating on PvP and PvE servers alike, and could get players banned. The default should be to **brief only from own-coalition data, the mission's coalition briefing text, and what the server publishes** (chat, intel, F10 map per server settings). Any "omniscient" mode should be opt-in and labelled single-player or own-server only.
+
+## 9. Cockpit keypress entry (all jets)
+
+**Mechanism:** an `Export.lua` add-on (`Saved Games\DCS\Scripts\dcs-mcp-export.lua`, chained so it doesn't clobber DCS-BIOS, SRS, Tacview or other exporters) listens on localhost. It runs a **frame-driven queue** of `{device, command, value, press_ms, release_ms}` steps calling `GetDevice(device):performClickableAction(command, value)`. Lessons from prior art:
+- Sending two presses back to back without a delay drops one (forum reports suggest about 100 ms between presses).
+- DCS-DTC busy-waits inside the export frame, which stutters the sim. **Our queue should be non-blocking and advance one step per frame or per timer.**
+- Read the cockpit state back (DED, UFC scratchpad, KU text via `list_indication(n)`) to **verify each entry** instead of firing blind.
+
+Device IDs come from each module's `Cockpit\...\devices.lua`. Command IDs come from `command_defs.lua` and `clickabledata.lua` (both readable on this install).
+
+| Owned aircraft | Loadable nav system | Entry devices (id) | Native DTC | Prior art (DCS-DTC, GPL-3) |
+|---|---|---|---|---|
+| F-16C | Steerpoints, VIP/VRP, comms, CMDS | `UFC` (ICP) 17, `DED` 26 (readback) | Yes | Yes |
+| F/A-18C | Waypoints, sequences, PP/GPS targets, comms | `UFC` 25, `AMPCD` 37, `MDI_LEFT/RIGHT` 35/36 | Yes | Yes |
+| F-15E | Route A/B/C points, comms | `UFCCTRL_FRONT` 57, `UFCCTRL_REAR` 58 | No | Yes |
+| AH-64D | Points, routes, comms | `KU_PLT` 29, `KU_CPG` 30, MPDs | Yes | Yes |
+| F-14A/B/BU | Waypoints, FP, IP, ST, HB (RIO) | `CAP` 16, TID (RIO seat; behavior from the pilot seat with Jester needs verifying) | CMDS only | F-14BU only |
+| M-2000C | Waypoints / BAD (PCN) | `PCN` 9, `INS` 10 | No | **No, we write it** |
+| F-4E | Target / destination coords (WSO nav computer) | `NavigationComputer_AN_ASN_46A` 16, `INS_AN_ASN_63` 14 | No | **No, we write it** |
+| Mi-24P | Doppler nav only (no waypoint computer) | `DISS_15` | No | **Limited** |
+| F-100D, F-86, F4U-1D, TF-51D | No nav computer (radio or TACAN at most) | — | No | Kneeboard only |
+| A-10A, F-15C, MiG-29, Su-25T, Su-33 (FC3) | **No clickable cockpit**; route fixed by the mission | — | No | Kneeboard only |
+
+**Licensing decision needed:** DCS-DTC (GPL-3.0, actively maintained) already has upload sequences for the F-16, F/A-18, F-15E, AH-64D and F-14BU (plus A-10C, AV-8B, Ka-50, OH-58D, CH-47F, C-130J). DCS The Way has **no license**, so its code can't be reused. Options:
+1. **Relicense dcs-mcp as GPL-3.0** and port DCS-DTC's sequences with attribution. This is the fastest route to broad coverage.
+2. **Stay MIT** and write the sequences clean-room from game files and manuals. This takes more work and more testing.
+
 ## Sources
 - Local: `G:\DCS World\API\Sim_ControlAPI.md`, `Scripts\Export.lua`, `Scripts\MissionScripting.lua`, `CoreMods\aircraft\*\DTC\`, `MissionEditor\modules\me_managerDTC.lua`, `Scripts\UI\DTC_manager\`
 - [DCS Lua Runner MCP](https://lobehub.com/mcp/sevenfifty777-dcs-lua-runner-mcp)
 - [DCS-gRPC rust-server](https://github.com/dcs-grpc/rust-server) · [API docs](https://github.com/DCS-gRPC/rust-server/wiki/api-documentation)
 - [DCS-BIOS developer guide](https://github.com/DCS-Skunkworks/dcs-bios/blob/master/Scripts/DCS-BIOS/doc/developerguide.adoc)
 - [DCS-DTC (the-paid-actor)](https://github.com/the-paid-actor/dcs-dtc) · [DCS The Way](https://github.com/aronCiucu/DCSTheWay)
+- Local MP DTC evidence: `Scripts\UI\MultiplayerSelectRoleMap\MultiplayerSelectAirdromeDialog.lua` (`onOpenDTC`), `Scripts\UI\BriefingDialog.lua` (`DTC_onChange`), `Scripts\UI\DTC_manager\DTC_manager_SimChooseData.lua` (`show_bImport`)
+- [Hoggit: DCS export](https://wiki.hoggitworld.com/view/DCS_export) · [Forum: "Export objects" tickbox](https://forum.dcs.world/topic/132957-the-quotexport-objectsquot-tickbox/) · [Forum: player export disabled on servers](https://forum.dcs.world/topic/152175-why-quotplayer-exportquot-disabled-on-so-many-servers)
+- [Hoggit: getCurrentMission](https://wiki.hoggitworld.com/view/DCS_func_getCurrentMission) · [Forum: performClickableAction timing](https://forum.dcs.world/topic/283506-performclickableaction-not-activating-properly)
 - [ED: Data Transfer Cartridge announcement](https://digitalcombatsimulator.com/en/news/2025-04-11) · [DTC quick-start guide](https://forum.dcs.world/topic/371995-quick-start-guide-data-transfer-cartridge-dtc)
 - [Tacview real-time telemetry protocol](https://raia-software-inc.gitbook.io/tacview/technical-documentation/real-time-telemetry-public-protocol) · [ACMI format](https://raia-software-inc.gitbook.io/tacview/technical-documentation/acmi-telemetry-file-format)
 - [Kneeboard custom pages (forum)](https://forum.dcs.world/topic/367919-does-anyone-know-where-i-should-place-my-custom-kneeboard-now) · [flyawaysimulation kneeboard guide](https://flyawaysimulation.com/ask/answers/dcs-world-kneeboard-files-custom-pages/)

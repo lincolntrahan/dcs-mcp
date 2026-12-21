@@ -4,11 +4,13 @@ An [MCP](https://modelcontextprotocol.io) server for **DCS World** that lets an 
 
 > **Status:** early research / design. Nothing runnable yet. See [docs/research.md](docs/research.md).
 
+**Primary use case:** joining **public multiplayer servers as a client**, including missions already in progress. Everything must work without server-side access, and the briefer only uses information your coalition is meant to have.
+
 ## Goals
 
 - **Text briefing:** situation, threats, tasking, flight plan, comms ladder, weather, generated from the mission and the live world state.
 - **Kneeboard cards:** rendered as PNGs and dropped into the DCS kneeboard folder or the mission file.
-- **Jet setup:** waypoints, comms and countermeasure programs written as native **DTC** cartridges (`.dtc`) for supported aircraft (F/A-18C, F-16C, AH-64D, …). Other jets get cockpit keypress entry instead.
+- **Jet setup:** waypoints and comms entered by **simulated cockpit button presses** for every aircraft with a nav system, so it works after spawning mid-mission. Native **DTC** cartridges (`.dtc`) are also written for supported aircraft (F/A-18C, F-16C, AH-64D, …), for import at slot selection.
 
 ## Planned architecture
 
@@ -25,11 +27,11 @@ LLM client ──MCP──► dcs-mcp server ──TCP (localhost)──► Save
 
 ## Roadmap
 
-1. Lua hook with a localhost JSON socket (`ping`, `get_mission`, `get_units`, `get_ownship`)
-2. Offline `.miz` parser and briefing data tools
-3. DTC builders (F-16C, FA-18C first)
-4. Kneeboard renderer
-5. Keypress-based waypoint entry for non-DTC aircraft
+1. Lua hook + Export add-on with a localhost JSON socket (`ping`, `get_mission`, `get_ownship`, export permissions), verified as an MP client
+2. Mission parser with own-coalition filtering and briefing data tools
+3. Keypress entry engine (non-blocking queue + cockpit readback), then per-jet sequences: F-16C, F/A-18C, F-15E, AH-64D, F-14, M-2000C, F-4E
+4. DTC builders (F-16C, F/A-18C, AH-64D)
+5. Kneeboard renderer
 
 ## License
 
