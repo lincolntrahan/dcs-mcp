@@ -2,7 +2,16 @@
 
 An [MCP](https://modelcontextprotocol.io) server for **DCS World** that lets an LLM read live and mission data from the sim and act as your mission **briefer**.
 
-> **Status:** early research / design. Nothing runnable yet. See [docs/research.md](docs/research.md).
+> **Status:** early development. The DCS bridge and a first MCP server exist, with tests against stubs and a mock DCS, but they **haven't been tested inside live DCS yet**. See [docs/research.md](docs/research.md) for the background.
+
+## Repository layout
+
+| Path | What |
+|---|---|
+| [`lua/`](lua) | DCS-side scripts: a GUI hook (port 7790) and an `Export.lua` add-on (port 7791). Install with [docs/install.md](docs/install.md). |
+| [`server/`](server) | Python MCP server (stdio) that talks to the two DCS sockets. See [server/README.md](server/README.md). |
+| [`docs/protocol.md`](docs/protocol.md) | The JSON-lines protocol between the server and DCS. |
+| [`lua/tests/check_lua.py`](lua/tests/check_lua.py) | Lua 5.1 syntax check and stubbed unit tests (`pip install lupa`). |
 
 **Primary use case:** joining **public multiplayer servers as a client**, including missions already in progress. Everything must work without server-side access, and the briefer only uses information your coalition is meant to have.
 
