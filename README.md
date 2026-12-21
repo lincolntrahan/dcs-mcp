@@ -35,4 +35,10 @@ LLM client ──MCP──► dcs-mcp server ──TCP (localhost)──► Save
 
 ## License
 
-[MIT](LICENSE)
+Copyright (C) 2026 lincolntrahan
+
+This program is free software: you can redistribute it and/or modify it under the terms of the [GNU General Public License v3.0](LICENSE) (or, at your option, any later version).
+
+## Credits
+
+Cockpit keypress sequences for the F-16C, F/A-18C, F-15E, AH-64D and F-14 will be adapted from [DCS-DTC](https://github.com/the-paid-actor/dcs-dtc) by the-paid-actor and contributors (GPL-3.0). Each ported file will note its origin.

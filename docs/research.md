@@ -206,9 +206,7 @@ Device IDs come from each module's `Cockpit\...\devices.lua`. Command IDs come f
 | F-100D, F-86, F4U-1D, TF-51D | No nav computer (radio or TACAN at most) | — | No | Kneeboard only |
 | A-10A, F-15C, MiG-29, Su-25T, Su-33 (FC3) | **No clickable cockpit**; route fixed by the mission | — | No | Kneeboard only |
 
-**Licensing decision needed:** DCS-DTC (GPL-3.0, actively maintained) already has upload sequences for the F-16, F/A-18, F-15E, AH-64D and F-14BU (plus A-10C, AV-8B, Ka-50, OH-58D, CH-47F, C-130J). DCS The Way has **no license**, so its code can't be reused. Options:
-1. **Relicense dcs-mcp as GPL-3.0** and port DCS-DTC's sequences with attribution. This is the fastest route to broad coverage.
-2. **Stay MIT** and write the sequences clean-room from game files and manuals. This takes more work and more testing.
+**Licensing (decided 2026-12-20): dcs-mcp is GPL-3.0.** We will port DCS-DTC's upload sequences (GPL-3.0, actively maintained) for the F-16, F/A-18, F-15E, AH-64D and F-14BU, with attribution in each ported file and in the README. The M-2000C, F-4E and Mi-24P sequences are ours to write. DCS The Way has **no license**, so its code must not be copied; it can be used as behavioral reference only.
 
 ## Sources
 - Local: `G:\DCS World\API\Sim_ControlAPI.md`, `Scripts\Export.lua`, `Scripts\MissionScripting.lua`, `CoreMods\aircraft\*\DTC\`, `MissionEditor\modules\me_managerDTC.lua`, `Scripts\UI\DTC_manager\`
