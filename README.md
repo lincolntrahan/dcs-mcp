@@ -4,6 +4,8 @@ An [MCP](https://modelcontextprotocol.io) server for **DCS World** that lets an 
 
 > **Status:** early development. The DCS bridge and a first MCP server exist, with tests against stubs and a mock DCS, but they **haven't been tested inside live DCS yet**. See [docs/research.md](docs/research.md) for the background.
 
+**New to the project? Read [HANDOFF.md](HANDOFF.md) first.** It covers the current state, the decisions made so far, and the next steps.
+
 ## Repository layout
 
 | Path | What |
