@@ -1,0 +1,1 @@
+local dcsmcp_ok, dcsmcp_err = pcall(dofile, lfs.writedir() .. [[Scripts\dcs-mcp-export.lua]]); if not dcsmcp_ok then pcall(log.write, "DCS-MCP", log.ERROR, "failed to load dcs-mcp-export.lua: " .. tostring(dcsmcp_err)) end
